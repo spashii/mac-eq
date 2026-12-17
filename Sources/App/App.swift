@@ -8,6 +8,7 @@ import AppCore
 struct MacEQApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var store = Store.shared
+    @StateObject private var updates = Updates(gate: Store.shared.gate)
 
     var body: some Scene {
         WindowGroup("mac-eq") {
@@ -15,10 +16,18 @@ struct MacEQApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updates.check() }
+                    .disabled(!updates.canCheck)
+            }
+        }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var termination: DispatchSourceSignal?
+
     func applicationDidFinishLaunching(_ n: Notification) {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
@@ -37,10 +46,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        DispatchQueue.global(qos: .userInitiated).async { AudioRoute.recoverParked() }
+        signal(SIGTERM, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        source.setEventHandler { NSApp.terminate(nil) }
+        source.resume()
+        termination = source
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let gate = Store.shared.gate
+        if gate.isIdle { return .terminateNow }
+        gate.runOnce { sender.reply(toApplicationShouldTerminate: true) }
+        return .terminateLater
+    }
 }
 
 final class Store: ObservableObject {
@@ -51,6 +74,7 @@ final class Store: ObservableObject {
     private let watcher = Devices.watcher()
     private var open: [String: DSPDevice] = [:]
     private let io = DispatchQueue(label: "mac-eq.io")
+    let gate = IdleGate()
 
     init() {
         watcher.onChange = { [weak self] in self?.send(.presence(Devices.connected()?.info)) }
@@ -61,6 +85,7 @@ final class Store: ObservableObject {
     func send(_ e: Event) {
         let (next, effects) = reduce(state, e)
         if next != state { state = next }
+        gate.set(idle: next.activity == .idle)
         effects.forEach(run)
     }
 
