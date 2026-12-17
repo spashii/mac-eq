@@ -4,13 +4,15 @@
 <dict>
     <key>CFBundleName</key><string>mac-eq</string>
     <key>CFBundleDisplayName</key><string>mac-eq</string>
-    <key>CFBundleIdentifier</key><string>app.mac-eq</string>
+    <key>CFBundleIdentifier</key><string>io.github.spashii.mac-eq</string>
     <key>CFBundleExecutable</key><string>MacEQ</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.1</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>0</string>
+    <key>CFBundleVersion</key><string>0</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>SUFeedURL</key><string>https://apps.firstversion.in/mac-eq/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>YLvPSGEaYiPsXphy/q9LCDGs2s0qp8hM2LVBIWbl78c=</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>MIT. Protocol from FreeDSP Studio (MIT).</string>
 </dict>
