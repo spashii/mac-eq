@@ -6,5 +6,13 @@
     <description>mac-eq releases, read by the app's Check for Updates.</description>
     <language>en</language>
     <!-- tools/release.sh adds each release below this line. -->
+    <item>
+      <title>mac-eq 0.2.0</title>
+      <pubDate>Thu, 17 Dec 2026 14:08:25 +0000</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/spashii/mac-eq/releases/download/v0.2.0/mac-eq-0.2.0.dmg" sparkle:edSignature="KwTvYk1Bgje7QPYIoNbcHy/3jyc4tpOxaIcrylp6nA4vwvEYDLrdTlUTCjjH65pds1jzijiZ/nHaPhN5zKNGBA==" length="1460411" type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>

@@ -1,6 +1,6 @@
 cask "mac-eq" do
   version "0.2.0"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "f1d8a4a19a530eba813897224f43c57afd789ec3d5cb48369514b522f4406886"
 
   url "https://apps.firstversion.in/mac-eq/download/#{version}"
   name "mac-eq"
