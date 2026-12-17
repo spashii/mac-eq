@@ -26,7 +26,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
-      - run: bunx github:spashii/folder2website#f8ee84494e1356794b4c9feb9c3bad2e15960f93 . --out _site --hide-generator-attribution --hide-footer-actions
+      - run: bunx github:spashii/folder2website#144abcebc13bae0b865a2b0ad65483f815acd876 . --out _site --hide-generator-attribution --hide-footer-actions
       - run: cp site/appcast.xml _site/appcast.xml
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
