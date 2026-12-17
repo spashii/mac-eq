@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds mac-eq.app and the mac-eq CLI (universal) into ./build
+# Builds mac-eq.app, the mac-eq CLI (universal) and a disk image into ./build
 set -e
 cd "$(dirname "$0")"
 FLAGS="-c release --arch arm64 --arch x86_64"
@@ -26,4 +26,14 @@ rm -rf "$T"
 cp "$BIN/mac-eq" build/mac-eq
 codesign --force -s - build/mac-eq
 codesign --force --deep -s - "$APP"
-echo "built $APP and build/mac-eq"
+# Disk image: the app and a link to /Applications
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)"
+DMG="build/mac-eq-$VERSION.dmg"
+STAGE="$(mktemp -d)"
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+rm -f "$DMG"
+hdiutil create -quiet -volname "mac-eq" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
+rm -rf "$STAGE"
+
+echo "built $APP, build/mac-eq and $DMG"

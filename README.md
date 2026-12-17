@@ -6,6 +6,14 @@ The Moondrop MAY stores its EQ on the cable. Moondrop's own app for that runs on
 
 <img src="docs/screenshot.png" width="340" alt="mac-eq window: device status, frequency response, presets">
 
+## Download
+
+Download `mac-eq-<version>.dmg` from [Releases](https://github.com/spashii/mac-eq/releases/latest), open it and drag mac-eq to Applications. Requires macOS 14 or later, on Apple silicon or Intel.
+
+The app isn't notarised, so macOS blocks it on first launch. Open **System Settings › Privacy & Security** and click **Open Anyway**.
+
+The command line tool is in `mac-eq-cli-<version>.tar.gz` on the same page.
+
 ## Supported devices
 
 | Device | USB ID | Status |
@@ -34,7 +42,7 @@ mac-eq read --trace      # print every USB frame
 | Preset | |
 |---|---|
 | Flat | No EQ |
-| Schranz (shown as a white heart) | Sub and kick lifted, 300 Hz and 3.5 kHz lowered |
+| Schranz | Sub and kick lifted, 300 Hz and 3.5 kHz lowered |
 | Less bass | Everything below about 150 Hz lowered by 5 dB |
 | Vocal | Presence around 2.5 kHz raised, low end and sibilance lowered |
 | Bright | Treble above 6 kHz raised |
@@ -65,10 +73,8 @@ Requires macOS 14 or later and the Xcode command line tools.
 
 ```sh
 swift test
-./build.sh    # build/mac-eq.app and build/mac-eq
+./build.sh    # build/mac-eq.app, build/mac-eq and build/mac-eq-<version>.dmg
 ```
-
-The app is ad-hoc signed, not notarised. On first launch macOS may block it: open **System Settings › Privacy & Security** and click **Open Anyway**.
 
 ## Adding a device
 
