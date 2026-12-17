@@ -26,6 +26,19 @@ let trace = args.contains("--trace")
 args.removeAll { $0 == "--trace" }
 guard let cmd = args.first else { print(usage); exit(0) }
 
+AudioRoute.recoverParked()
+var interrupts: [DispatchSourceSignal] = []
+for sig in [SIGINT, SIGTERM, SIGHUP] {
+    signal(sig, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: sig, queue: .global())
+    source.setEventHandler {
+        AudioRoute.recoverParked()
+        exit(128 + sig)
+    }
+    source.resume()
+    interrupts.append(source)
+}
+
 switch cmd {
 case "presets":
     for p in Library.presets {

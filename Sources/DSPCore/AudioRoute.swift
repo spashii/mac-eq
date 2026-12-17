@@ -47,23 +47,31 @@ public struct AudioRoute: Sendable {
         let mute: UInt32?
         let volumes: [UInt32: Float32]
         let snapshot: Snapshot
+        let store: ParkStore
     }
 
-    public func park(_ s: Snapshot) -> Parked? {
-        guard s.wasDefault, let me = output() else { return nil }
+    public func park(_ s: Snapshot, store: ParkStore = .standard) -> Parked? {
+        guard s.wasDefault, let me = output(), let originalUID = s.uid else { return nil }
         let others = Self.devices().filter { $0 != me && Self.hasOutput($0) && Self.uint($0, kAudioDevicePropertyDeviceIsAlive) != 0 }
         guard let fallback = others.first(where: { Self.uint($0, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn })
-                ?? others.first else { return nil }
+                ?? others.first, let fallbackUID = Self.string(fallback, kAudioDevicePropertyDeviceUID) else { return nil }
         let mute = Self.outputMute(fallback)
         var volumes: [UInt32: Float32] = [:]
+        if mute == nil {
+            for ch in UInt32(0)...2 { if let v = Self.outputVolume(fallback, ch) { volumes[ch] = v } }
+            if volumes.isEmpty { return nil }
+        }
+        let record = ParkRecord(pid: getpid(), originalUID: originalUID, wasSystemDefault: s.wasSystemDefault,
+                                fallbackUID: fallbackUID, mute: mute,
+                                volumes: Dictionary(uniqueKeysWithValues: volumes.map { (String($0.key), $0.value) }))
+        guard store.save(record) else { return nil }
         if mute != nil {
             Self.setOutputMute(fallback, 1)
         } else {
-            for ch in UInt32(0)...2 { if let v = Self.outputVolume(fallback, ch) { volumes[ch] = v; Self.setOutputVolume(fallback, ch, 0) } }
-            if volumes.isEmpty { return nil }
+            for ch in volumes.keys { Self.setOutputVolume(fallback, ch, 0) }
         }
         Self.setDefault(kAudioHardwarePropertyDefaultOutputDevice, fallback)
-        return Parked(fallback: fallback, mute: mute, volumes: volumes, snapshot: s)
+        return Parked(fallback: fallback, mute: mute, volumes: volumes, snapshot: s, store: store)
     }
 
     public func unpark(_ p: Parked) {
@@ -71,6 +79,31 @@ public struct AudioRoute: Sendable {
         usleep(400_000)
         if let m = p.mute { Self.setOutputMute(p.fallback, m) }
         for (ch, v) in p.volumes { Self.setOutputVolume(p.fallback, ch, v) }
+        p.store.clear()
+    }
+
+    @discardableResult
+    public static func recoverParked(store: ParkStore = .standard, waitForOutput: TimeInterval = 3) -> Bool {
+        guard let r = store.load() else { return false }
+        if r.pid != getpid(), kill(r.pid, 0) == 0 || errno == EPERM { return false }
+        let all = devices()
+        if let fallback = all.first(where: { string($0, kAudioDevicePropertyDeviceUID) == r.fallbackUID }) {
+            let end = Date().addingTimeInterval(waitForOutput)
+            var original = all.first { string($0, kAudioDevicePropertyDeviceUID) == r.originalUID }
+            while original == nil && Date() < end {
+                usleep(100_000)
+                original = devices().first { string($0, kAudioDevicePropertyDeviceUID) == r.originalUID }
+            }
+            if let original {
+                setDefault(kAudioHardwarePropertyDefaultOutputDevice, original)
+                if r.wasSystemDefault { setDefault(kAudioHardwarePropertyDefaultSystemOutputDevice, original) }
+                usleep(400_000)
+            }
+            if let m = r.mute { setOutputMute(fallback, m) }
+            for (ch, v) in r.volumes { if let c = UInt32(ch) { setOutputVolume(fallback, c, v) } }
+        }
+        store.clear()
+        return true
     }
 
     public var isPlaying: Bool {
@@ -161,4 +194,55 @@ public struct AudioRoute: Sendable {
         var v = d
         AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, UInt32(MemoryLayout<AudioObjectID>.size), &v)
     }
+}
+
+public struct ParkRecord: Codable, Equatable, Sendable {
+    public var pid: Int32
+    public var originalUID: String
+    public var wasSystemDefault: Bool
+    public var fallbackUID: String
+    public var mute: UInt32?
+    public var volumes: [String: Float32]
+
+    public init(pid: Int32, originalUID: String, wasSystemDefault: Bool, fallbackUID: String, mute: UInt32?, volumes: [String: Float32]) {
+        self.pid = pid
+        self.originalUID = originalUID
+        self.wasSystemDefault = wasSystemDefault
+        self.fallbackUID = fallbackUID
+        self.mute = mute
+        self.volumes = volumes
+    }
+}
+
+public struct ParkStore: Sendable {
+    public let url: URL
+
+    public init(url: URL) { self.url = url }
+
+    public static let standard = ParkStore(
+        url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("mac-eq", isDirectory: true)
+            .appendingPathComponent("parked-output.json"))
+
+    @discardableResult
+    public func save(_ r: ParkRecord) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(r).write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    public func load() -> ParkRecord? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let r = try? JSONDecoder().decode(ParkRecord.self, from: data) else {
+            clear()
+            return nil
+        }
+        return r
+    }
+
+    public func clear() { try? FileManager.default.removeItem(at: url) }
 }
