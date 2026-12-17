@@ -42,9 +42,17 @@ final class DSPTests: XCTestCase {
     func testPresetsNeverClip() throws {
         for p in Library.presets {
             try Limits(bands: 9, freq: 20...20000, gain: -12...3, q: 0.2...10).check(p.bands)
-            XCTAssertLessThanOrEqual(DSP.truePeak(p.bands) + p.preamp, 1e-9, p.id)
+            guard p.id != "flat" else { continue }
+            XCTAssertLessThanOrEqual(DSP.storedPeak(p.bands) + p.preamp, -DSP.margin + 1e-9, p.id)
         }
         XCTAssertEqual(Library.preset("flat")!.preamp, 0)
+    }
+
+    func testStoredResponseMatchesExactResponse() {
+        let bands = Library.preset("schranz")!.bands
+        for f in [40.0, 110, 1000, 12000] {
+            XCTAssertEqual(DSP.storedResponse(bands, at: f, fs: 48000), DSP.response(bands, at: f), accuracy: 0.05, "\(f) Hz")
+        }
     }
 }
 

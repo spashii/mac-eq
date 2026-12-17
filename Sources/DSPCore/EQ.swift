@@ -68,7 +68,7 @@ public struct Preset: Identifiable, Equatable, Sendable {
         self.bands = bands
     }
 
-    public var preamp: Double { DSP.headroom(DSP.truePeak(bands)) }
+    public var preamp: Double { DSP.preamp(bands) }
 }
 
 public enum Library {

@@ -48,7 +48,7 @@ mac-eq read --trace      # print every USB frame
 | Bright | Treble above 6 kHz raised |
 | Warm | Treble lowered, low mids raised |
 
-Each preset's preamp is set to its peak boost, so it doesn't clip.
+Each preset's preamp cancels its highest boost at every sample rate the cable supports, plus 1 dB of headroom, so it doesn't clip.
 
 ## How a write works (Moondrop MAY)
 

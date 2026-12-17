@@ -56,6 +56,32 @@ public enum DSP {
         (0...4000).map { response(bands, at: 20 * pow(1000, Double($0) / 4000)) }.max() ?? 0
     }
 
+    public static let margin = 1.0
+
+    public static func storedResponse(_ bands: [Band], at f: Double, fs: Double) -> Double {
+        let w = 2 * Double.pi * f / fs
+        let (c1, s1, c2, s2) = (cos(w), sin(w), cos(2 * w), sin(2 * w))
+        return bands.reduce(0) { sum, b in
+            guard b.gain != 0 else { return sum }
+            let c = coefficients(b, fs: fs).map { Double($0) / coefficientScale }
+            let nr = c[0] + c[1] * c1 + c[2] * c2, ni = -(c[1] * s1 + c[2] * s2)
+            let dr = 1 - c[3] * c1 - c[4] * c2, di = c[3] * s1 + c[4] * s2
+            return sum + 10 * log10((nr * nr + ni * ni) / (dr * dr + di * di))
+        }
+    }
+
+    public static func storedPeak(_ bands: [Band]) -> Double {
+        rates.map { rate in
+            let top = min(20000, rate.hz / 2)
+            return (0...4000).map { storedResponse(bands, at: 20 * pow(top / 20, Double($0) / 4000), fs: rate.hz) }.max() ?? 0
+        }.max() ?? 0
+    }
+
+    public static func preamp(_ bands: [Band]) -> Double {
+        guard bands.contains(where: { $0.gain != 0 }) else { return 0 }
+        return headroom(max(0, storedPeak(bands)) + margin)
+    }
+
     public static func headroom(_ peak: Double) -> Double {
         guard peak > 0 else { return 0 }
         return -(peak * 10 - 1e-9).rounded(.up) / 10
