@@ -45,7 +45,7 @@ mac-eq read --trace      # print every USB frame
 
 ## Presets
 
-| Preset | |
+| Preset | Sound |
 |---|---|
 | Flat | No EQ |
 | Schranz | Sub and kick lifted, 300 Hz and 3.5 kHz lowered |
@@ -92,7 +92,7 @@ swift test
 
 ## Adding a device
 
-```
+```text
 Sources/DSPCore      EQ model, filter maths, HID transport, audio routing, the DevicePlugin protocol
 Sources/MoondropMay  the Moondrop MAY plugin
 Sources/Devices      the list of plugins

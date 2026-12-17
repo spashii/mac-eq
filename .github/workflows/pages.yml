@@ -3,7 +3,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**"]
+    paths: ["site/**", "README.md", "THIRD_PARTY_NOTICES.md", "docs/**", "manifest.json", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -23,9 +23,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bunx github:spashii/folder2website#f8ee84494e1356794b4c9feb9c3bad2e15960f93 . --out _site --hide-generator-attribution --hide-footer-actions
+      - run: cp site/appcast.xml _site/appcast.xml
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
