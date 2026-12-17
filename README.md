@@ -8,11 +8,17 @@ The Moondrop MAY stores its EQ on the cable. Moondrop's own app for that runs on
 
 ## Download
 
-Download `mac-eq-<version>.dmg` from [Releases](https://github.com/spashii/mac-eq/releases/latest), open it and drag mac-eq to Applications. Requires macOS 14 or later, on Apple silicon or Intel.
+Download the latest version from [apps.firstversion.in/mac-eq/download](https://apps.firstversion.in/mac-eq/download), open the image and drag mac-eq to Applications. Requires macOS 14 or later, on Apple silicon or Intel. Or use Homebrew:
 
-The app isn't notarised, so macOS blocks it on first launch. Open **System Settings › Privacy & Security** and click **Open Anyway**.
+```sh
+brew tap spashii/mac-eq https://github.com/spashii/mac-eq
+brew trust spashii/mac-eq
+brew install --cask mac-eq
+```
 
-The command line tool is in `mac-eq-cli-<version>.tar.gz` on the same page.
+The command line tool is in `mac-eq-cli-<version>.tar.gz` on the [releases page](https://github.com/spashii/mac-eq/releases/latest).
+
+mac-eq updates itself. **mac-eq › Check for Updates…** checks right away, and an update that is downloaded waits until no write is running before it installs.
 
 ## Supported devices
 
@@ -61,11 +67,17 @@ Each preset's preamp cancels its highest boost at every sample rate the cable su
 
 While the MAY restarts, macOS moves the default output to another device and back within a fraction of a second. Some players, Chromium-based browsers among them, sometimes stop in that switch. To avoid this, mac-eq moves the default output to the Mac's built-in output, muted, before saving, and moves it back once the MAY is ready. Audio pauses for about three seconds and resumes. The built-in output's mute and volume are restored afterwards.
 
+The move is recorded in `~/Library/Application Support/mac-eq/parked-output.json` until it is undone. If mac-eq or the command line tool is killed in between, the next start of either puts the output back. Quitting the app during a write waits for the write to end.
+
 The MAY has no preamp setting. The preamp is applied to the last band with gain, which lowers the whole curve without changing its shape.
 
 ## Permissions
 
 If macOS asks for **Input Monitoring**, allow it. The cable's control interface is a HID device (it carries the inline volume buttons), which macOS protects.
+
+## Privacy
+
+Update checks and downloads go through apps.firstversion.in, which counts them by app, version and country and never stores your IP address.
 
 ## Build
 
@@ -73,8 +85,10 @@ Requires macOS 14 or later and the Xcode command line tools.
 
 ```sh
 swift test
-./build.sh    # build/mac-eq.app, build/mac-eq and build/mac-eq-<version>.dmg
+./build.sh    # build/mac-eq.app, build/mac-eq and build/mac-eq-<version>.dmg, ad hoc signed
 ```
+
+`VERSION` holds the version and the commit count is the build number, which updates compare. `tools/release.sh` builds, signs, notarizes and writes the release into `site/appcast.xml` and `Casks/mac-eq.rb`; `--publish` also creates the GitHub release and pushes both files, and `--dry-run` builds without signing. It runs on the Mac that has the signing key, and `tools/verify-release.sh` then checks that the installed app updates to the release.
 
 ## Adding a device
 
@@ -91,6 +105,8 @@ A plugin provides a `DeviceInfo` (name, USB vendor and product ID, band count an
 ## Credits
 
 The Moondrop gen-1 protocol and the filter maths are ported from [FreeDSP Studio](https://github.com/EffectiveEquivalent/FreeDSP-Studio) (MIT). Its recorded reference values are used in the tests.
+
+Updates use [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Not affiliated with Moondrop.
 
