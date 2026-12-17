@@ -11,7 +11,6 @@ private func state(custom: Bool = true, bank: [Band], slot: String = "Custom EQ"
     DeviceState(slot: slot, isCustom: custom, bank: bank) { $0 }
 }
 
-/// Runs events through the reducer, collecting effects.
 private func replay(_ events: [Event], from s: AppState = AppState()) -> (AppState, [Effect]) {
     events.reduce((s, [Effect]())) { acc, e in
         let (n, fx) = reduce(acc.0, e)
@@ -29,7 +28,7 @@ final class AppStateTests: XCTestCase {
         let (s, fx) = replay([.presence(may)])
         XCTAssertEqual(fx, [Effect.read(may)])
         XCTAssertEqual(s.status.tone, Tone.ok)
-        XCTAssertFalse(s.canSelect) // until the read is back
+        XCTAssertFalse(s.canSelect)
         let (s2, _) = replay([.readFinished(.success(state(bank: schranz.bands)))], from: s)
         XCTAssertEqual(s2.active, schranz)
         XCTAssertTrue(s2.canSelect)
@@ -72,7 +71,6 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(s.notice, Notice(.error, "Device disconnected"))
         XCTAssertEqual(s.status.text, "Looking for device")
         XCTAssertEqual(fx.last, Effect.checkPresence)
-        // The watcher answers; the device is read again.
         let (s2, fx2) = replay([.presence(may)], from: s)
         XCTAssertEqual(fx2, [Effect.read(may)])
         XCTAssertEqual(s2.status.text, "Connected")

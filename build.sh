@@ -1,5 +1,4 @@
 #!/bin/sh
-# Builds mac-eq.app, the mac-eq CLI (universal) and a disk image into ./build
 set -e
 cd "$(dirname "$0")"
 FLAGS="-c release --arch arm64 --arch x86_64"
@@ -11,7 +10,6 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/MacEQ" "$APP/Contents/MacOS/MacEQ"
 cp Info.plist "$APP/Contents/Info.plist"
 
-# Icon
 T="$(mktemp -d)"
 swift tools/icon.swift "$T/icon.png"
 mkdir "$T/AppIcon.iconset"
@@ -26,7 +24,6 @@ rm -rf "$T"
 cp "$BIN/mac-eq" build/mac-eq
 codesign --force -s - build/mac-eq
 codesign --force --deep -s - "$APP"
-# Disk image: the app and a link to /Applications
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)"
 DMG="build/mac-eq-$VERSION.dmg"
 STAGE="$(mktemp -d)"

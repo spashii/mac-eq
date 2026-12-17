@@ -1,14 +1,12 @@
 import Foundation
 import DSPCore
 
-/// Plugin for the Moondrop MAY (USB 35D8:1497).
 public enum MoondropMayPlugin: DevicePlugin {
     public static let info = DeviceInfo(
         id: "moondrop-may",
         name: "Moondrop MAY",
         vendorID: 0x35D8,
         productID: 0x1497,
-        // Gain ceiling is FreeDSP Studio's conservative one.
         limits: Limits(bands: 9, freq: 20...20000, gain: -12...3, q: 0.2...10)
     )
 
@@ -21,30 +19,19 @@ public enum MoondropMayPlugin: DevicePlugin {
     }
 }
 
-/// The MAY's driver.
-///
-/// Every operation finds the cable afresh, because the MAY restarts itself (drops off USB
-/// for ~0.2 s) about half a second after it saves an EQ to flash. A write therefore sends
-/// every frame and checks its echo, waits out the restart, waits for the audio interface
-/// too (it comes back after the control interface; talking to the cable before then can
-/// leave audio dead), puts the default output back, and only then reads the bank back from
-/// flash. That last read is what proves the EQ was saved.
 public final class MoondropMay: DSPDevice {
     public let info = MoondropMayPlugin.info
     public var trace: ((String, [UInt8]) -> Void)?
 
     let connect: () throws -> Transport
-    /// Whether the cable is on the bus right now. nil: don't wait for a restart (tests).
     let isPresent: (() -> Bool)?
     let lock: DeviceLock?
-    /// The cable's audio output. nil: don't manage audio (tests).
     let audio: AudioRoute?
 
-    // Pacing as in FreeDSP Studio, which is tested on hardware.
     static let readSettle: useconds_t = 12_000
     static let writeGap: useconds_t = 6_000
     static let attempts = 4
-    static let restartStart: TimeInterval = 2.5 // the drop begins ~0.6 s after commit
+    static let restartStart: TimeInterval = 2.5
     static let restartEnd: TimeInterval = 8
     static let afterRestart: useconds_t = 300_000
     static let audioTimeout: TimeInterval = 6
@@ -99,8 +86,6 @@ public final class MoondropMay: DSPDevice {
         }
     }
 
-    // MARK: internals
-
     private func locked<T>(_ body: () throws -> T) throws -> T {
         if let lock { try lock.acquire() }
         defer { lock?.release() }
@@ -114,8 +99,6 @@ public final class MoondropMay: DSPDevice {
         return try body(t)
     }
 
-    /// Waits for the post-save restart: gone, then back. If the cable never drops (other
-    /// firmware), carries on after the window; if it drops and doesn't return, that's an error.
     private func awaitRestart() throws {
         guard let isPresent else { return }
         let start = Date()
@@ -138,8 +121,6 @@ public final class MoondropMay: DSPDevice {
         return DeviceState(slot: slot.description, isCustom: slot == .custom, bank: bank) { $0.map(Gen1.stored) }
     }
 
-    /// Sends a set-frame until the cable echoes it back exactly. Every set-frame is
-    /// idempotent, so a resend can't change the result.
     private func exchange(_ t: Transport, _ f: [UInt8]) throws -> Bool {
         for _ in 0..<Self.attempts {
             trace?(">", f)

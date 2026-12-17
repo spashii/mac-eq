@@ -1,14 +1,10 @@
 import Foundation
 import IOKit.hid
 
-/// Moves one report each way over the HID control pipe.
 public protocol Transport: AnyObject {
-    /// Called around every operation. Default: nothing.
     func begin() throws
     func end()
-    /// SET_REPORT(Output), report ID in byte 0.
     func send(_ frame: [UInt8]) throws
-    /// GET_REPORT(Input), report ID in byte 0.
     func receive() throws -> [UInt8]
 }
 
@@ -17,7 +13,6 @@ public extension Transport {
     func end() {}
 }
 
-/// IOKit transport over SET_REPORT / GET_REPORT (not interrupt reads and writes).
 public final class HIDTransport: Transport {
     public let device: IOHIDDevice
     let reportID: UInt8
@@ -29,9 +24,6 @@ public final class HIDTransport: Transport {
         self.length = length
     }
 
-    /// Opens the device exclusively for one operation, as hidapi does on macOS. No other
-    /// program can interleave reports, and the device's own buttons go back to the system
-    /// as soon as the operation ends.
     public func begin() throws {
         var r = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
         if r == kIOReturnExclusiveAccess { throw DSPError.busy }
@@ -59,7 +51,7 @@ public final class HIDTransport: Transport {
     private func check(_ r: IOReturn, _ what: String) throws {
         switch r {
         case kIOReturnSuccess: return
-        case kIOReturnNoDevice, kIOReturnNotAttached, kIOReturnOffline, kIOReturnAborted, 0x1000_0003 /* MACH_SEND_INVALID_DEST */:
+        case kIOReturnNoDevice, kIOReturnNotAttached, kIOReturnOffline, kIOReturnAborted, 0x1000_0003:
             throw DSPError.unplugged
         case kIOReturnNotPermitted, kIOReturnNotPrivileged: throw DSPError.accessDenied
         default: throw DSPError.noReply("\(what) 0x\(String(UInt32(bitPattern: r), radix: 16))")
@@ -76,12 +68,9 @@ public enum HIDDiscovery {
         [kIOHIDVendorIDKey: vid, kIOHIDProductIDKey: pid]
     }
 
-    /// The device, found now.
     public static func device(vendorID: Int, productID: Int) throws -> IOHIDDevice {
         let m = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         IOHIDManagerSetDeviceMatching(m, matching(vendorID, productID) as CFDictionary)
-        // Trust the outcome, not IOHIDCheckAccess, which can say "denied" for a process the
-        // system still lets open the device.
         let r = IOHIDManagerOpen(m, IOOptionBits(kIOHIDOptionsTypeNone))
         guard let set = IOHIDManagerCopyDevices(m) as? Set<IOHIDDevice>, let dev = set.first else {
             throw r == kIOReturnNotPermitted ? DSPError.accessDenied : DSPError.notConnected
@@ -89,7 +78,6 @@ public enum HIDDiscovery {
         return dev
     }
 
-    /// Whether the device is on the bus. Cheap enough to poll.
     public static func isPresent(vendorID: Int, productID: Int) -> Bool {
         var it: io_iterator_t = 0
         let match = IOServiceMatching(kIOHIDDeviceKey) as NSMutableDictionary
@@ -103,7 +91,6 @@ public enum HIDDiscovery {
         return true
     }
 
-    /// Calls `onChange` on the main run loop whenever a matching device arrives or leaves.
     public final class Watcher {
         private let manager: IOHIDManager
         public var onChange: (() -> Void)?
@@ -127,8 +114,6 @@ public enum HIDDiscovery {
     }
 }
 
-/// Advisory cross-process lock, so two mac-eq processes never talk to a device at
-/// once (the exclusive open in `HIDTransport` covers other apps).
 public final class DeviceLock {
     private let path: String
     private var fd: Int32 = -1
@@ -137,7 +122,7 @@ public final class DeviceLock {
 
     public func acquire(timeout: TimeInterval = 15) throws {
         fd = open(path, O_CREAT | O_RDWR, 0o600)
-        guard fd >= 0 else { return } // can't lock: carry on rather than refuse to work
+        guard fd >= 0 else { return }
         let end = Date().addingTimeInterval(timeout)
         while flock(fd, LOCK_EX | LOCK_NB) != 0 {
             if Date() > end { close(fd); fd = -1; throw DSPError.busy }

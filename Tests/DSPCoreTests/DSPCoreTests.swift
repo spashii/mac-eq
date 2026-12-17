@@ -1,7 +1,6 @@
 import XCTest
 @testable import DSPCore
 
-/// Reference values recorded by FreeDSP Studio (tools/app/tests/reference.json, MIT).
 private let reference: [String: Any] = {
     let url = Bundle.module.url(forResource: "reference", withExtension: "json", subdirectory: "Resources")!
     return try! JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]

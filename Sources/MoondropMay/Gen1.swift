@@ -1,11 +1,6 @@
 import Foundation
 import DSPCore
 
-/// Moondrop gen-1 wire protocol (MAY, DUSK-SP, FreeDSP), ported from FreeDSP Studio
-/// (MIT, EffectiveEquivalent) tools/app/src/dsp.rs. Pure: builds and parses 62-byte frames.
-///
-/// Frame: [report 0x01, 0, len, 0, cmd, flag, 0, 0x23, 0x2d, 0xb3, dword0, dword1, …] little-endian.
-/// flag 0x00 = set, 0x01 = get. A reply echoes cmd and sets bit 7 of flag.
 public enum Gen1 {
     public static let reportID: UInt8 = 0x01
     public static let frameLength = 62
@@ -29,8 +24,6 @@ public enum Gen1 {
         Int32(bitPattern: UInt32(d[o]) | UInt32(d[o + 1]) << 8 | UInt32(d[o + 2]) << 16 | UInt32(d[o + 3]) << 24)
     }
 
-    // MARK: requests
-
     public static let readSlotRequest = frame(cmdSlot, 0x01, [0x5a])
     public static func selectSlot(_ slot: Int32) -> [UInt8] { frame(cmdSlot, 0x00, [0x5a, slot]) }
     public static func readBandRequest(_ n: Int) -> [UInt8] { frame(cmdGetBand, 0x01, [Int32(n)]) }
@@ -41,7 +34,6 @@ public enum Gen1 {
         return r < 0 ? 0x1000000 + r : r
     }
 
-    /// The band's freq/Q/gain/type record, which is what the cable reports on read-back.
     public static func bandRecord(_ index: Int, _ b: Band) -> [UInt8] {
         frame(cmdSet, 0x00, [0, Int32(index + 1), Int32(b.freq.rounded()), Int32((b.q * 256).rounded()), b.type.rawValue, gain24(b.gain)])
     }
@@ -50,9 +42,6 @@ public enum Gen1 {
         frame(cmdSet, 0x00, [rate, Int32(index + 1), 3] + c)
     }
 
-    /// The full write sequence: select custom slot, 9 records, 9×5 coefficient sets, commit.
-    /// The cable has no preamp register: the preamp is a flat gain folded into the numerator
-    /// of the last band that has gain, which moves the whole cascaded curve down intact.
     public static func writeSequence(_ bands: [Band], preamp: Double) -> [[UInt8]] {
         let k = pow(10, preamp / 20)
         let carrier = k == 1 ? -1 : (bands.lastIndex { $0.gain != 0 } ?? bands.count - 1)
@@ -69,14 +58,10 @@ public enum Gen1 {
         return frames
     }
 
-    // MARK: replies
-
     static func isReply(_ d: [UInt8], to cmd: UInt8) -> Bool {
         d.count >= 10 && d[0] == reportID && d[4] == cmd && d[5] & 0x80 != 0
     }
 
-    /// A band as the cable stores its record: whole Hz, whole dB, Q in 1/256 steps.
-    /// Read-back returns exactly this, so it is what writes are verified against.
     public static func stored(_ b: Band) -> Band {
         Band(b.type, b.freq.rounded(), b.gain.rounded(), (b.q * 256).rounded() / 256)
     }
@@ -86,7 +71,6 @@ public enum Gen1 {
         return Slot(dword(d, 14))
     }
 
-    /// A band reply, only if it answers band `n` (the reply echoes the band number at byte 14).
     public static func parseBand(_ d: [UInt8], n: Int) -> Band? {
         guard isReply(d, to: cmdGetBand), d.count >= 34, dword(d, 14) == Int32(n) else { return nil }
         var g = Int32(d[30]) | Int32(d[31]) << 8 | Int32(d[32]) << 16
@@ -95,15 +79,11 @@ public enum Gen1 {
         return Band(type, Double(dword(d, 18)), Double(g), Double(dword(d, 22)) / 256)
     }
 
-    /// True if `d` acknowledges the set-frame `sent`. The MAY echoes the whole payload back
-    /// (checked on hardware for every frame of a write), so this proves the cable received
-    /// exactly these coefficients — the part read-back can't show.
     public static func acknowledges(_ d: [UInt8], _ sent: [UInt8]) -> Bool {
         isReply(d, to: sent[4]) && d.count == sent.count && d[10...] == sent[10...]
     }
 }
 
-/// The cable's active slot: 0 is the writable custom bank, 1-5 are the MAY's firmware tunings.
 public enum Slot: Equatable, Sendable, CustomStringConvertible {
     case custom
     case firmware(Int32)

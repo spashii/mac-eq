@@ -1,8 +1,6 @@
 import Foundation
 import DSPCore
 
-/// The app as a state machine: one value, events in, a pure `reduce`, effects out.
-/// Everything the window shows is derived from `AppState` by pure functions below.
 public struct AppState: Equatable {
     public enum Connection: Equatable {
         case searching
@@ -27,7 +25,6 @@ public struct AppState: Equatable {
     public var reading: Reading = .unknown
     public var activity: Activity = .idle
     public var hovered: String?
-    /// A message about the last thing that went wrong, or a note after a write.
     public var notice: Notice?
 
     public init() {}
@@ -49,7 +46,6 @@ public struct Notice: Equatable {
 }
 
 public enum Event: Equatable {
-    /// The supported device currently on the bus (nil: none). From the USB watcher.
     case presence(DeviceInfo?)
     case accessDenied
     case readFinished(Result<DeviceState, Failure>)
@@ -60,7 +56,6 @@ public enum Event: Equatable {
     case hover(String?)
 }
 
-/// An error, reduced to what the state machine needs: equatable and displayable.
 public struct Failure: Error, Equatable {
     public let message: String
     public let accessDenied: Bool
@@ -79,7 +74,6 @@ public struct Failure: Error, Equatable {
 public enum Effect: Equatable {
     case read(DeviceInfo)
     case write(DeviceInfo, Preset)
-    /// Ask the watcher who is on the bus now (after a write, which makes the device restart).
     case checkPresence
     case requestAccess
 }
@@ -88,7 +82,6 @@ public func reduce(_ s: AppState, _ e: Event) -> (AppState, [Effect]) {
     var s = s
     switch (e, s.activity) {
 
-    // A write restarts the device: presence flickers, and the write itself reports the outcome.
     case (.presence, .writing):
         return (s, [])
 
@@ -145,7 +138,7 @@ public func reduce(_ s: AppState, _ e: Event) -> (AppState, [Effect]) {
         case .failure(let f):
             if f.accessDenied { return reduce(s, .accessDenied) }
             s.notice = Notice(.error, f.message)
-            s.connection = .searching // re-establish from the watcher; the device may have gone
+            s.connection = .searching
             s.reading = .unknown
             return (s, [.checkPresence])
         }
@@ -158,8 +151,6 @@ public func reduce(_ s: AppState, _ e: Event) -> (AppState, [Effect]) {
         return (s, [])
     }
 }
-
-// MARK: - What the window shows (pure)
 
 public enum Tone: Equatable { case neutral, ok, problem, busy }
 
@@ -174,7 +165,6 @@ public extension AppState {
         return nil
     }
 
-    /// The library preset on the device, if any.
     var active: Preset? { loaded?.preset }
 
     var writing: Preset? {
@@ -198,14 +188,12 @@ public extension AppState {
         }
     }
 
-    /// Shown only when what's playing isn't one of the presets.
     var playing: String? {
         guard writing == nil, let st = loaded else { return nil }
         if !st.isCustom { return "Built-in \(st.slot)" }
         return st.preset == nil ? "Custom EQ" : nil
     }
 
-    /// What the curve shows: the hovered preset, else the one being written, else the device.
     enum Curve: Equatable {
         case none
         case preset(Preset)

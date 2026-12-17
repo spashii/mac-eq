@@ -3,8 +3,6 @@ import DSPCore
 @testable import MoondropMay
 
 final class ProtocolTests: XCTestCase {
-    /// Byte-for-byte against a direct port of FreeDSP Studio's write_bank, schranz at −8 dB:
-    /// the exact frames the MAY took when this EQ was first written and listened to.
     func testWriteSequenceGolden() throws {
         let url = Bundle.module.url(forResource: "schranz-frames", withExtension: "txt", subdirectory: "Resources")!
         let want = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").dropFirst().map(String.init)
@@ -17,13 +15,11 @@ final class ProtocolTests: XCTestCase {
     func testNoPreampLeavesCoefficientsUntouched() {
         let flat = Library.preset("flat")!.bands
         let seq = Gen1.writeSequence(flat, preamp: 0)
-        // A flat peak at 0 dB is a pass-through: b0 = 1, b1 = a1, b2 = a2 (scaled 2^22).
-        let c = seq[10] // first coefficient frame
+        let c = seq[10]
         XCTAssertEqual(Gen1.dword(c, 22), 4_194_304)
     }
 
     func testBandReplyMustEchoBandNumber() {
-        // Captured from the MAY: band 1 reply.
         let hex = "01 00 06 00 dd 81 00 23 2d b3 05 00 00 00 01 00 00 00 28 00 00 00 cd 00 00 00 00 00 00 00 03 00 00 00"
             .replacingOccurrences(of: " ", with: "")
         var d = stride(from: 0, to: hex.count, by: 2).map { i -> UInt8 in
@@ -43,7 +39,7 @@ final class ProtocolTests: XCTestCase {
         XCTAssertTrue(Gen1.acknowledges(ack, sent))
         ack[22] ^= 1
         XCTAssertFalse(Gen1.acknowledges(ack, sent))
-        XCTAssertFalse(Gen1.acknowledges(sent, sent)) // no reply bit: not an ack
+        XCTAssertFalse(Gen1.acknowledges(sent, sent))
     }
 
     func testSlotReply() {
@@ -51,11 +47,10 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(Gen1.parseSlot(d), .custom)
         d = Gen1.frame(0x5a, 0x81, [0x5a, 5])
         XCTAssertEqual(Gen1.parseSlot(d), .firmware(5))
-        XCTAssertNil(Gen1.parseSlot(Gen1.frame(0x5a, 0x01, [0x5a, 0]))) // our own request, not a reply
+        XCTAssertNil(Gen1.parseSlot(Gen1.frame(0x5a, 0x01, [0x5a, 0])))
     }
 }
 
-/// A MAY in software: keeps the records it is sent and answers like the cable.
 final class FakeMay: Transport {
     var records = Array(repeating: Band.pk(1000, 0, 0.7), count: 9)
     var slot: Int32 = 3
@@ -86,7 +81,6 @@ final class FakeMay: Transport {
         }
     }
 
-    /// As the cable does: the frame back with bit 7 of the flag set.
     func echo(_ f: [UInt8]) -> [UInt8] {
         var r = f
         r[5] |= 0x80
@@ -139,7 +133,6 @@ final class ClientTests: XCTestCase {
     func testWriteWaitsForRestartThenVerifies() throws {
         let may = FakeMay()
         var polls = 0
-        // On the bus for 3 polls, gone for 5, back.
         let c = MoondropMay(connect: { may }, isPresent: { polls += 1; return polls <= 3 || polls > 8 }, lock: nil)
         var phases: [String] = []
         let s = try c.write(Library.preset("schranz")!) { if case .sending = $0 {} else { phases.append("\($0)") } }

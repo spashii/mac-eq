@@ -1,16 +1,9 @@
 import Foundation
 import CoreAudio
 
-/// The device's audio output, as CoreAudio sees it.
-///
-/// Devices that restart after saving drop off USB, and macOS moves the default output to
-/// another device in the meantime. When the device comes back its control interface is
-/// ready before its audio interface. `AudioRoute` lets a write wait for the audio interface,
-/// put the default output back, and tell whether playback resumed.
 public struct AudioRoute: Sendable {
     let modelSuffix: String
 
-    /// Matches CoreAudio's model UID, which for USB audio ends in ":VID:PID" (e.g. "MAY:35D8:1497").
     public init(vendorID: Int, productID: Int) {
         modelSuffix = String(format: ":%04X:%04X", vendorID, productID)
     }
@@ -30,7 +23,6 @@ public struct AudioRoute: Sendable {
                         wasPlaying: Self.uint(d, kAudioDevicePropertyDeviceIsRunningSomewhere) != 0)
     }
 
-    /// Waits until the output device is back and alive.
     public func waitForOutput(timeout: TimeInterval) -> Bool {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
@@ -40,7 +32,6 @@ public struct AudioRoute: Sendable {
         return false
     }
 
-    /// Makes the device the default output again if it was before.
     public func restore(_ s: Snapshot) {
         guard let d = output() else { return }
         if s.wasDefault, Self.defaultDevice(kAudioHardwarePropertyDefaultOutputDevice) != d {
@@ -51,7 +42,6 @@ public struct AudioRoute: Sendable {
         }
     }
 
-    /// Output moved to a muted stand-in device while the device restarts.
     public struct Parked {
         let fallback: AudioObjectID
         let mute: UInt32?
@@ -59,14 +49,9 @@ public struct AudioRoute: Sendable {
         let snapshot: Snapshot
     }
 
-    /// If the device is the default output, moves the default to another output device with
-    /// its sound off, so players switch once, on our terms, instead of racing the restart
-    /// (macOS bounces the default to another device and back within ~0.3 s, and some players,
-    /// Chromium-based browsers among them, sometimes stop for good in that bounce).
     public func park(_ s: Snapshot) -> Parked? {
         guard s.wasDefault, let me = output() else { return nil }
         let others = Self.devices().filter { $0 != me && Self.hasOutput($0) && Self.uint($0, kAudioDevicePropertyDeviceIsAlive) != 0 }
-        // Prefer the built-in output; it is always there on laptops.
         guard let fallback = others.first(where: { Self.uint($0, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn })
                 ?? others.first else { return nil }
         let mute = Self.outputMute(fallback)
@@ -75,27 +60,23 @@ public struct AudioRoute: Sendable {
             Self.setOutputMute(fallback, 1)
         } else {
             for ch in UInt32(0)...2 { if let v = Self.outputVolume(fallback, ch) { volumes[ch] = v; Self.setOutputVolume(fallback, ch, 0) } }
-            if volumes.isEmpty { return nil } // can't silence it: don't send sound to it
+            if volumes.isEmpty { return nil }
         }
         Self.setDefault(kAudioHardwarePropertyDefaultOutputDevice, fallback)
         return Parked(fallback: fallback, mute: mute, volumes: volumes, snapshot: s)
     }
 
-    /// Moves the default output back to the device and restores the stand-in's sound.
     public func unpark(_ p: Parked) {
         restore(p.snapshot)
-        usleep(400_000) // let players move before the stand-in can make sound again
+        usleep(400_000)
         if let m = p.mute { Self.setOutputMute(p.fallback, m) }
         for (ch, v) in p.volumes { Self.setOutputVolume(p.fallback, ch, v) }
     }
 
-    /// Whether any app is playing through the device.
     public var isPlaying: Bool {
         guard let d = output() else { return false }
         return Self.uint(d, kAudioDevicePropertyDeviceIsRunningSomewhere) != 0
     }
-
-    // MARK: CoreAudio
 
     func output() -> AudioObjectID? {
         Self.devices().first { d in

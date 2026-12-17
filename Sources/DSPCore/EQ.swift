@@ -34,7 +34,6 @@ public struct Band: Equatable, Sendable, CustomStringConvertible {
     }
 }
 
-/// What a device accepts.
 public struct Limits: Sendable {
     public let bands: Int
     public let freq: ClosedRange<Double>
@@ -69,7 +68,6 @@ public struct Preset: Identifiable, Equatable, Sendable {
         self.bands = bands
     }
 
-    /// Headroom so the curve can't clip.
     public var preamp: Double { DSP.headroom(DSP.truePeak(bands)) }
 }
 
@@ -80,35 +78,32 @@ public enum Library {
             .pk(4000, 0, 0.7), .pk(6000, 0, 0.7), .pk(8000, 0, 0.7), .pk(12000, 0, 0.7),
         ]),
         Preset(id: "schranz", name: "Schranz", bands: [
-            .pk(40, 3, 0.8),     // sub weight
-            .pk(65, 3, 1.0),     // kick body
-            .ls(110, 3, 0.7),    // low-end lift
-            .pk(300, -2, 0.9),   // mud cut, fast kicks stay apart
+            .pk(40, 3, 0.8),
+            .pk(65, 3, 1.0),
+            .ls(110, 3, 0.7),
+            .pk(300, -2, 0.9),
             .pk(1000, 0, 0.7),
-            .pk(3500, -2, 1.2),  // tame distorted loops
+            .pk(3500, -2, 1.2),
             .pk(5900, 0, 0.7),
             .pk(7300, 0, 0.7),
-            .pk(12000, 1, 0.8),  // hat air
+            .pk(12000, 1, 0.8),
         ]),
         Preset(id: "less-bass", name: "Less bass", bands: [
-            // For bass-heavy IEMs or bass-heavy mixes.
             .ls(150, -5, 0.7),
             .pk(60, -1, 0.9),
             .pk(400, 0, 0.7), .pk(1000, 0, 0.7), .pk(2500, 0, 0.7),
             .pk(4000, 0, 0.7), .pk(6000, 0, 0.7), .pk(8000, 0, 0.7), .pk(12000, 0, 0.7),
         ]),
         Preset(id: "vocal", name: "Vocal", bands: [
-            // Voices forward: podcasts, calls, singers.
             .ls(120, -2, 0.7),
-            .pk(250, -2, 1.0),    // boxiness
+            .pk(250, -2, 1.0),
             .pk(1000, 1, 0.9),
-            .pk(2500, 3, 1.0),    // presence
+            .pk(2500, 3, 1.0),
             .pk(4500, 1, 1.4),
-            .pk(7500, -2, 2.0),   // sibilance
+            .pk(7500, -2, 2.0),
             .pk(6000, 0, 0.7), .pk(10000, 0, 0.7), .pk(14000, 0, 0.7),
         ]),
         Preset(id: "bright", name: "Bright", bands: [
-            // More detail and air.
             .ls(100, -1, 0.7),
             .pk(3000, 1, 1.0),
             .hs(6000, 3, 0.7),
@@ -116,7 +111,6 @@ public enum Library {
             .pk(400, 0, 0.7), .pk(1000, 0, 0.7), .pk(2000, 0, 0.7), .pk(8000, 0, 0.7), .pk(16000, 0, 0.7),
         ]),
         Preset(id: "warm", name: "Warm", bands: [
-            // Softer treble, fuller low mids: long sessions, harsh recordings.
             .ls(150, 2, 0.7),
             .pk(300, 1, 0.9),
             .pk(3000, -2, 1.0),

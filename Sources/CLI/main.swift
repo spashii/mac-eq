@@ -61,7 +61,7 @@ do {
         let s = try device.state()
         print("\(device.info.name) · \(s.slot)")
         table(s.bank)
-    default: // write
+    default:
         guard args.count > 1, let p = Library.preset(args[1]) else {
             fail("unknown preset. one of: \(Library.presets.map(\.id).joined(separator: ", "))")
         }

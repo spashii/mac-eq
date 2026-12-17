@@ -21,7 +21,6 @@ struct MacEQApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         let args = CommandLine.arguments
-        // `--snapshot out.png [preset-id]` renders the window to a PNG and quits.
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             let store = Store.shared
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
@@ -43,8 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
 }
-
-// MARK: - store: holds the state, runs effects
 
 final class Store: ObservableObject {
     static let shared = Store()
@@ -108,11 +105,6 @@ final class Store: ObservableObject {
     }
 }
 
-// MARK: - look
-//
-// Swiss: one typeface, a strict left axis, hierarchy by size and weight, hairlines instead
-// of boxes, one accent colour.
-
 enum Ink {
     static let paper = Color.white
     static let ink = Color(white: 0.07)
@@ -130,7 +122,7 @@ extension Font {
 
 enum Grid {
     static let margin: CGFloat = 24
-    static let label: CGFloat = 64 // the label column; everything else hangs off its right edge
+    static let label: CGFloat = 64
     static let width: CGFloat = 340
 }
 
@@ -144,7 +136,7 @@ struct ContentView: View {
     var body: some View {
         let s = store.state
         VStack(alignment: .leading, spacing: 0) {
-            Spacer().frame(height: 40) // traffic lights
+            Spacer().frame(height: 40)
             DeviceTable(state: s)
             Spacer().frame(height: 24)
             Hairline()
@@ -163,7 +155,6 @@ struct ContentView: View {
     }
 }
 
-/// Facts about the device, as a two-column table: it reads as information, not as a choice.
 struct DeviceTable: View {
     let state: AppState
 
@@ -205,7 +196,6 @@ struct DeviceTable: View {
     }
 }
 
-/// The frequency response, as an impression of what the EQ does.
 struct Response: View {
     let curve: AppState.Curve
 
@@ -275,7 +265,6 @@ struct Curve: View {
     }
 }
 
-/// A preset's name. Schranz is a white heart on a black tile, wherever it appears.
 struct PresetLabel: View {
     let preset: Preset
     let size: CGFloat
